@@ -595,7 +595,7 @@ try{
  for(const width of [320,384,430]){
   await f.setViewportSize({width,height:740});
   const checks=await f.evaluate(async()=>{
-   const {createMatch,publicMatch,specialPresentationSteps,specialCounterDuration}=await import('/battleroyal/deck-play.mjs');
+   const {createMatch,publicMatch,advanceMatch,specialPresentationSteps,specialCounterDuration}=await import('/battleroyal/deck-play.mjs');
    const {beginDuel}=await import('/battleroyal/deck-battle.mjs');
    const {createDeckBattleView}=await import('/battleroyal/deck-battle-view.mjs');
    const cards=await fetch('/battleroyal/cards.json').then(r=>r.json()),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
@@ -611,15 +611,18 @@ try{
    a.special='Zero&Pain';a.hp=50;b.special=null;b.hp=50;c.hp=0;g.battle.eliminated=['third'];
    a.deck.main={key:'main',pilot:'kul-master'};a.deck.subs=[{key:'sub-0',pilot:'emperor',deckIndex:0}];a.deck.activeSubKeys=['sub-0'];
    const before=publicMatch(g,'me');g.battle=beginDuel(g.battle,'target',[6,6],[2,3],true,cards);
-   const steps=specialPresentationSteps(before,g.battle.events),final=publicMatch(g,'me'),frames=[];
-   for(const [i,step] of steps.entries()){
-    const ko=step.kind==='special-ko';final.window={id:502+i,kind:ko?'special-ko':'special-revive',target:'target',options:{},submitted:{},selectAt:0,deadline:ko?2100:step.counterOnly?specialCounterDuration(step):3000,showcase:step};
-    final.players=Object.fromEntries(Object.entries(final.players).map(([id,p])=>[id,{...p,hp:step.hpBefore[id]}]));
+   const steps=specialPresentationSteps(before,g.battle.events),frames=[];
+   g.window={id:++g.sequence,kind:'result',openedAt:0,deadline:0,specialRevives:steps,options:{},fixed:{},updates:{},inputs:{}};
+   for(const step of steps){
+    if(!advanceMatch(g,g.window.deadline,()=>.42))throw Error('special presentation did not advance');
+    const final=publicMatch(g,'me'),ko=step.kind==='special-ko',start=final.window.selectAt;
+    if(final.window.kind!==(ko?'special-ko':'special-revive'))throw Error('unexpected window '+final.window.kind);
+    if(step.counterOnly&&final.window.deadline-start!==specialCounterDuration(step))throw Error('counter duration mismatch');
     for(const at of ko?[0]:step.counterOnly?[0,1400,2400,3400,4400]:[0,1000,1800]){
-     now=at;view.render(final,run);const scene=document.querySelector('.br-special-revive');if(scene)await Promise.all([...scene.querySelectorAll('img')].map(i=>i.decode()));
+     now=start+at;view.render(final,run);const scene=document.querySelector('.br-special-revive');if(scene)await Promise.all([...scene.querySelectorAll('img')].map(i=>i.decode()));
      const ring=document.querySelector('#ring').getBoundingClientRect(),inside=!scene||[...scene.children].every(e=>{const r=e.getBoundingClientRect();return r.left>=ring.left-2&&r.right<=ring.right+2&&r.top>=ring.top-2&&r.bottom<=ring.bottom+2});
      const own=document.querySelector('.fighter[data-player="me"]'),target=document.querySelector('.fighter[data-player="target"]'),ability=document.querySelector('.br-deck-ability-card'),notice=document.querySelector('.br-deck-effect-result');
-     if(ability)await ability.decode();
+     if(ability)await Promise.all([...ability.querySelectorAll('img')].map(i=>i.decode()));
      frames.push({text:scene?.querySelector('.br-special-revive-hp')?.textContent??null,inside,ko:target.classList.contains('br-ko-showcase'),targetFace:!target.classList.contains('br-eliminated'),hit:target.classList.contains('impact-hit'),heal:own.classList.contains('impact-heal'),ownHP:own.querySelector('.br-hp-value').textContent,targetHP:target.querySelector('.br-hp-value').textContent,ability:!!ability,notice:notice?.textContent??null,owner:notice?.dataset.noticeOwner??null,covered:!!scene});
     }
    }
