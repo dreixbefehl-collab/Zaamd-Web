@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {newBattle,drawTurn,chooseOpponent,chooseAttackTarget,declareStance,beginStanceDuel,publicDeckCombat} from './deck-battle.mjs';
 function ready(skill,otherSkill=null,{aHp=150,bHp=400,aPilot='arts',bPilot='arts',aMachine='士',bMachine='将',specialTrial=true}={}){
- const entries=[{id:'a',machine:aMachine,pilot:aPilot,special:skill},{id:'b',machine:bMachine,pilot:bPilot,special:otherSkill},{id:'c',machine:'騎',pilot:'bull'}];
+ const entries=[{id:'a',machine:aMachine,pilot:aPilot,special:skill,unlocked:[aPilot]},{id:'b',machine:bMachine,pilot:bPilot,special:otherSkill},{id:'c',machine:'騎',pilot:'bull'}];
  let s=newBattle(entries,cards,()=>.99,{fastRules:true,survivalRules:true,specialTrial});s.turn='a';s.players.a.hp=aHp;s.players.b.hp=bHp;s.players.c.hp=650;
  s=chooseAttackTarget(chooseOpponent(drawTurn(s,cards),cards,'b'));
  return declareStance(declareStance(s,'a','attack'),'b','attack');
