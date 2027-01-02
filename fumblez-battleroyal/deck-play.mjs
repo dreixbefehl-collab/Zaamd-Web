@@ -66,6 +66,7 @@ const burnPilots=new Set(['ray','sword','shield','cannon','kul-master']);
 const healingPilots=new Set(['jake','oath','emperor','emperor-master','kul-master']);
 function specialReviveReady(p){return p.special==='Zero&Pain'?!!p.specialHurt:p.special==='Anastasiz'?!!p.specialHealed:false;}
 function cleanZero(p){return p.special==='Zero&Pain'&&!p.specialHurt;}
+function inmaGilHunt(b,id){const p=b.players[id];return b.specialTrial&&p?.deck.main?.pilot==='inma'&&p.special==='GodEyez'&&b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot'&&p.deck.subs.some(c=>c.key===b.attackTarget.key&&c.pilot==='gil');}
 export function specialCpuPairScore(b,id,enemy,pair){
  const p=b.players[id],q=b.players[enemy],low=p.hp<=200,missing=p.maxHp-p.hp;
  const ids=pair.map(c=>c.pilot),main=p.spUsed?null:p.deck.main?.pilot;
@@ -103,6 +104,16 @@ export function specialCpuPairScore(b,id,enemy,pair){
   }
   if(q.special==='Anastasiz'&&k==='bull-master')v+=25;
  }
+ if(b.specialTrial&&main==='inma'&&p.special==='GodEyez'){if(inmaGilHunt(b,id)&&p.stance==='attack'&&ids.every(k=>k==='arts'))v+=2000;else if(p.stance==='defense'){v+=180*ids.filter(k=>k==='gil').length;}}
+ if(b.specialTrial&&p.special==='GodEyez'){
+  const hunted=b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot';
+  const jakes=ids.filter(k=>k==='jake').length,kuls=ids.filter(k=>k==='kul-master').length;
+  if(b.turn===id&&q.hp<=100)v+=1500*kuls;
+  else if(!hunted&&p.hp<=q.hp&&missing>=150)v+=700*jakes;
+  else if(!hunted&&p.hp>=350)v+=700*kuls;
+  else if(!hunted&&missing>=150)v+=400*jakes;
+  else if(!hunted)v+=200*kuls;
+ }
  if(ids.filter(k=>k==='inma').length>1)v-=110;
  if(p.special==='Anastasiz'&&ids.includes('jake')&&ids.includes('oath'))v+=35;
  return v;
@@ -132,6 +143,8 @@ export function specialCpuThreeDiceChance(b,id,enemy){
  return p.hp<=150||p.hp<=300&&incoming>=p.hp?2/3:0;
 }
 export function specialCpuDice(b,id,enemy,rng=Math.random){
+ if(inmaGilHunt(b,id)&&b.players[id].stance==='attack'&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='arts').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,2,rng);
+ if(b.specialTrial&&b.players[id].special==='GodEyez'&&!(b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot')&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='jake').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,3,rng);
  const chance=specialCpuThreeDiceChance(b,id,enemy);
  return chance>0&&rng()<chance?selectRoll(b.players[id].counts,b.players[id].bag,3,rng):null;
 }
@@ -154,6 +167,7 @@ export function bossPilotDefenseStance(b,id,selected,boss){
 }
 function specialCpuStance(b,id,enemy,normal){
  const p=b.players[id],q=b.players[enemy];
+ if(inmaGilHunt(b,id)&&p.deck.subs.filter(c=>c.pilot==='arts').length>=2)return 'attack';
  if(normal==='sp'||!canAvoidSubGil(b,id))return normal;
  const shield=q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df;
  if(!specialReviveReady(q)&&p.hp>150&&Math.max(...stanceAttackPreview(b,id,'attack'))>=q.hp+shield&&Math.max(...stanceAttackPreview(b,id,'defense'))<q.hp+shield)return 'attack';

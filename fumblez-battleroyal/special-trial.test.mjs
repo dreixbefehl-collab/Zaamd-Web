@@ -33,7 +33,7 @@ test('ZechsFever replaces the opponent dice; only one dice special per roll',()=
 test('Zero&Pain restores HP only and does not award a KO',()=>{
  const fixture=ready('Zero&Pain',null,{aHp:50});for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
  const s=duel(fixture,[6,6],[2,3]);
- assert.equal(s.players.a.hp,450);assert.equal(event(s,'special-revive').special,'Zero&Pain');assert.ok(!s.eliminated.includes('a'));assert.ok(!s.events.some(e=>e.kind==='ko'&&e.victim==='a'));
+ assert.equal(s.players.a.hp,50);assert.equal(event(s,'special-revive').special,'Zero&Pain');assert.ok(!s.eliminated.includes('a'));assert.ok(!s.events.some(e=>e.kind==='ko'&&e.victim==='a'));
 });
 test('Anastasiz needs a real increase and can revive after attack',()=>{
  const s=duel(ready('Anastasiz',null,{aHp:50,aPilot:'jake'}),[1,5],[2,2]);
@@ -59,7 +59,14 @@ test('dice specials compare only the current opponent HP, including ties',()=>{
 
 test('Zero&Pain arms on a single resolved six even without self damage, not enemy burn',()=>{
  const s=duel(ready('Zero&Pain',null,{aHp:50}),[6],[2]);
- assert.equal(event(s,'special-revive')?.hp,450);assert.ok(!s.events.some(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-self'));
+ assert.equal(event(s,'special-revive')?.hp,50);assert.ok(!s.events.some(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-self'));
  const no=duel(ready('Zero&Pain',null,{aHp:50,bPilot:'ray'}),[4,4],[2,3]);
  assert.ok(no.events.some(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-pilot'));assert.ok(!event(no,'special-revive'));
+});
+
+test('Anastasiz restores grave, main and SP without returning cards to the draw pile',()=>{
+ const fixture=ready('Anastasiz',null,{aHp:50,aPilot:'jake'}),p=fixture.players.a;
+ p.deck.main=null;p.deck.subs=[{key:'sub-0',pilot:'jake',deckIndex:4},{key:'sub-1',pilot:'arts',deckIndex:5}];p.deck.activeSubKeys=['sub-0','sub-1'];p.deck.grave=[{key:'main',pilot:'jake'},{key:'sub-2',pilot:'shield',deckIndex:0}];p.deck.banishedNames=['盾'];p.spUsed=true;p.spTurns=3;const remaining=p.deck.drawPile.length;
+ const s=duel(fixture,[1,5],[2,2]),q=s.players.a;
+ assert.equal(q.hp,650);assert.equal(q.spTurns,0);assert.equal(q.spUsed,false);assert.equal(q.spRecovery,0);assert.equal(q.deck.main.pilot,'jake');assert.equal(q.deck.drawPile.length,remaining);assert.deepEqual(q.deck.grave,[]);assert.deepEqual(q.deck.banishedNames,[]);assert.deepEqual(q.deck.activeSubKeys,['sub-0','sub-1']);assert.ok(q.deck.subs.some(c=>c.key==='sub-2'));
 });

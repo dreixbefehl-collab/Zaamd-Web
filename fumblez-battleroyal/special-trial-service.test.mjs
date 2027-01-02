@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {specialOwnerCpuPreviewRequest,specialTrialKey,cpuRunKey,cpuRequest} from './cpu-service.mjs';
 const expectedTrialDecks={
- inma:{arts:4,jake:4,'bull-master':4},
+ inma:{'kul-master':4,jake:4,arts:4},
  'kul-master':{'bull-master':4,'emperor-master':4,'arkin-master':4},
- 'arkin-master':{inma:4,arts:4,jake:4},
+ 'arkin-master':{inma:4,gil:4,cannon:4},
  'bull-master':{inma:4,emperor:4,'kul-master':4},
- 'emperor-master':{'kul-master':4,oath:4,jake:4}
+ 'emperor-master':{'kul-master':4,cannon:4,shield:4}
 };
 const expectedPublicDecks={
  inma:{gil:8,oath:4},
