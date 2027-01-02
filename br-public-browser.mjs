@@ -125,6 +125,7 @@ try{
     assert.equal(await P.page.locator('#specialHelpDialog').isVisible(),true);
     assert.equal(await P.page.locator('#specialHelpTitle').textContent(),SPECIAL_INFO[skill].title);
     assert.equal(await P.page.locator('#specialHelpDialog p').first().textContent(),pilot+'による戦闘サポートシステム。');
+    assert.equal(await P.page.locator('#specialHelpDialog p').nth(1).textContent(),SPECIAL_INFO[skill].condition);assert.equal(await P.page.locator('#specialHelpDialog p').nth(2).textContent(),SPECIAL_INFO[skill].effect);
     if(['GodEyez','ZechsFever','Zhift'].includes(skill))assert.ok((await P.page.locator('#specialHelpDialog').textContent()).includes('HPが戦闘相手と同じか、それより低い時'));
     const rect=await P.page.locator('#specialHelpDialog').boundingBox();assert.ok(rect.x>=0&&rect.x+rect.width<=P.page.viewportSize().width+1);
     await P.page.locator('#specialHelpDialog button').tap();
@@ -283,7 +284,7 @@ try{
   for(let i=0;i<cookies.length;i++){assert.equal((await req(cookies[i],'shop',{mode:'read'})).chips,balances[i]+(i===0?5:0));}
   assert.deepEqual(P2.errors,[]);assert.deepEqual(P3.errors,[]);await P2.context.close();await P3.context.close();
   if(publicSkills){
-   const rn='0コンティニュー特典検証',rc=await register(rn),R=await pageFor(rc),rp=R.page;
+   const rn='BR特典検証',rc=await register(rn),R=await pageFor(rc),rp=R.page;
    await rp.goto(R.origin+'/battleroyal/online.html');await rp.locator('.lesson-talk').waitFor();await rp.locator('#pause').tap();await rp.waitForURL('**/online.html');
    await rp.locator('#start').tap();await rp.locator('#game').waitFor({state:'visible'});
    await good(post('/__public_br_fixture',{name:rn,finalClear:true}));
