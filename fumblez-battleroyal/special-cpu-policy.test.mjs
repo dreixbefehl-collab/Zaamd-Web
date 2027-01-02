@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {newBattle} from './deck-battle.mjs';
-import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm,specialCpuThreeDiceChance,specialCpuDice,bossPilotDefenseStance,specialCpuStance,adaptiveInmaStandby,anastasizStandby,specialReviveFrame,SPECIAL_REVIVE_MS} from './deck-play.mjs';
+import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm,specialCpuThreeDiceChance,specialCpuDice,bossPilotDefenseStance,specialCpuTarget,specialCpuStance,adaptiveInmaStandby,anastasizStandby,specialReviveFrame,SPECIAL_REVIVE_MS} from './deck-play.mjs';
 function board(own='GodEyez',enemy='Zero&Pain',specialTrial=true){
  const entry=(id,pilot,special)=>({id,pilot,special,machine:'騎',deck:Array(12).fill('arts'),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),cpu:true});
  const b=newBattle([entry('a','inma',own),entry('b','kul-master',enemy),entry('c','jake',null)],cards,()=>.4,{fastRules:true,spTurnRules:true,survivalRules:true,spRerollRules:true,specialTrial});
@@ -94,4 +94,14 @@ test('revised Zhift defaults to DF at every HP and visible deck state except inc
  b.turn='b';b.deckTarget='a';b.attackTarget={kind:'pilot',key:'s0'};assert.equal(specialCpuStance(b,'a','b','defense'),'attack');
  b.turn='a';b.deckTarget='b';assert.equal(specialCpuStance(b,'a','b','attack'),'defense');
  b.adaptiveBossTrial=false;assert.equal(specialCpuStance(b,'a','b','attack'),'attack');
+});
+
+test('revised dice-special CPU target priority includes equal HP, never selects a weaker target over an eligible one, and preserves fallback',()=>{
+ for(const skill of ['GodEyez','ZechsFever','Zhift']){
+  const b=board(skill,'Zero&Pain');b.adaptiveBossTrial=true;const p=b.players.a,q=b.players.b,c=b.players.c;p.hp=400;q.hp=50;c.hp=400;
+  assert.equal(specialCpuTarget(b,'a','b'),'c',skill+' equality');c.hp=500;assert.equal(specialCpuTarget(b,'a','b'),'c',skill+' higher');
+  q.hp=400;c.hp=0;assert.equal(specialCpuTarget(b,'a','c'),'b',skill+' live only');q.hp=50;c.hp=100;
+  const legacy=structuredClone(b);legacy.adaptiveBossTrial=false;assert.equal(specialCpuTarget(b,'a','b'),specialCpuTarget(legacy,'a','b'),skill+' no eligible');
+ }
+ for(const skill of ['Zero&Pain','Anastasiz']){const b=board(skill,'GodEyez');b.adaptiveBossTrial=true;b.players.a.hp=400;b.players.b.hp=50;b.players.c.hp=500;const legacy=structuredClone(b);legacy.adaptiveBossTrial=false;assert.equal(specialCpuTarget(b,'a','b'),specialCpuTarget(legacy,'a','b'));}
 });
