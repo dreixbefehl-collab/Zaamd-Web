@@ -1089,17 +1089,22 @@ function showRollResult(g,before,events,now,{skipRolling=false,godEyezNext=null}
  const style=pilotHit?attackStyle(before.players[pilotHit.id].machine,before.players[pilotHit.id].form,pilotHit.diceCount):null;
  const visual=attackVisual(events,before);
  const attackStyleNow=style??visual?.style;
- const impactMs=godEyezNext||g.battle.phase==='speed-reroll'?0:((style?.endsWith('-heavy')||visual?.heavy)?2300:attackStyleNow?.startsWith('missile-')?1800:RESULT_IMPACT_MS)+(pilotHit?PILOT_REMOVE_MS+PILOT_STRIKE_HOLD_MS:0);
+ let impactMs=godEyezNext||g.battle.phase==='speed-reroll'?0:((style?.endsWith('-heavy')||visual?.heavy)?2300:attackStyleNow?.startsWith('missile-')?1800:RESULT_IMPACT_MS)+(pilotHit?PILOT_REMOVE_MS+PILOT_STRIKE_HOLD_MS:0);
  const specialRevives=events.some(e=>e.kind==='special-revive')?specialPresentationSteps(before,events):[];
  // Present all revivals and final knockouts after the initial duel.
  if(specialRevives.length)events=events.slice(0,events.findIndex(e=>e.kind==='special-revive'));
  const tail=resultTail(events,g.battle.players);
  const selfDamageSequence=events.some(e=>e.kind==='damage'&&e.reason==='normal-self');
+ // If damage during dice effects already killed a machine, there is no
+ // ordinary attack verdict/impact to wait for before its immediate revival.
+ const interrupted=specialRevives.some(e=>e.immediate)&&!events.some(e=>e.kind==='attack-result'||e.kind==='pilot-attack');
+ const trim=interrupted?RESULT_NORMAL_MS:0;
+ if(interrupted)impactMs=0;
  g.window={
   id:++g.sequence,kind:'result',openedAt:now,
-  deadline:now+resultDuration(events,impactMs,{...tail,selfDamageSequence})-(skipRolling?RESULT_ROLL_MS:0),
+  deadline:now+resultDuration(events,impactMs,{...tail,selfDamageSequence})-trim-(skipRolling?RESULT_ROLL_MS:0),
   before,impactMs,...(pilotHit?{pilotRemoveMs:PILOT_REMOVE_MS}:{}),
-  normalMs:normalPresentationMs(events,PILOT_EFFECT_MS,selfDamageSequence),
+  normalMs:normalPresentationMs(events,PILOT_EFFECT_MS,selfDamageSequence)-trim,
   postMs:postPresentationMs(events,PILOT_EFFECT_MS,selfDamageSequence),
   ...(selfDamageSequence?{selfDamageSequence:true}:{}),
   ...(events!==g.battle.events?{resultEvents:events}:{}),
