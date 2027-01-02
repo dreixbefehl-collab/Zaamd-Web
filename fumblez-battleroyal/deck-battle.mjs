@@ -197,7 +197,7 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
    }
    const changed=skill==='GodEyez'?[id]:[other];
    const next=skill==='GodEyez'?{...faces,[id]:faces[id].map(()=>1)}:skill==='ZechsFever'?{...faces,[other]:faces[other].map(()=>6)}:{[a]:[...faces[b]],[b]:[...faces[a]]};
-   if(skill!=='ZechsFever'&&normalWinner(next[id],next[other])==='b')continue;
+   // Offline: both face-conversion specials activate even if the dice loss remains.
    first.winner=null;
    const focus=changed.length===1?changed[0]:id;
    battle.events.push({kind:'god-eyes',special:skill,pilot:SPECIAL_PILOTS[skill],id,focus,reason:faces[id].includes(6)?'fumble':diceCountWinner(faces[id].length,faces[other].length)==='b'?'dice-count':'dice-value',original:[...faces[focus]],faces:[...next[focus]],...(skill==='Zhift'?{swap:{other,original:[...faces[other]],faces:[...next[other]]}}:{})},{kind:'normal-roll',turn:a,target:b,rawTurn:next[a],rawTarget:next[b],turnFaces:next[a],targetFaces:next[b],winner:null});
